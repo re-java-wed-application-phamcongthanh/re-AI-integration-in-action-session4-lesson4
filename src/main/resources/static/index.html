@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logistics Incident Stream (WebFlux SSE)</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #0b1329; color: #f1f5f9; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+        .dashboard-card { width: 100%; max-width: 850px; background: #1e293b; border-radius: 16px; border: 1px solid #334155; box-shadow: 0 15px 35px rgba(0,0,0,0.5); overflow: hidden; display: flex; flex-direction: column; height: 85vh; }
+        .header { background: #0f172a; padding: 18px 24px; border-bottom: 1px solid #334155; display: flex; align-items: center; justify-content: space-between; }
+        .header h1 { font-size: 1.25rem; color: #38bdf8; display: flex; align-items: center; gap: 10px; }
+        .badge { background: #0284c7; color: #fff; font-size: 0.75rem; padding: 4px 12px; border-radius: 9999px; font-weight: 600; }
+        .config-bar { background: #172554; padding: 12px 24px; border-bottom: 1px solid #1e3a8a; display: flex; gap: 20px; font-size: 0.85rem; align-items: center; }
+        .config-item { display: flex; align-items: center; gap: 8px; }
+        .config-item input { background: #0f172a; border: 1px solid #3b82f6; color: #38bdf8; border-radius: 6px; padding: 4px 8px; width: 70px; text-align: center; }
+        .chat-body { flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+        .stream-box { background: #0f172a; border-radius: 12px; border: 1px solid #334155; padding: 18px; line-height: 1.7; white-space: pre-wrap; font-size: 0.95rem; color: #e2e8f0; min-height: 200px; }
+        .cursor { display: inline-block; width: 8px; height: 18px; background: #38bdf8; margin-left: 4px; animation: blink 1s infinite; vertical-align: middle; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+        .footer { padding: 18px 24px; background: #0f172a; border-top: 1px solid #334155; display: flex; gap: 12px; }
+        input[type="text"] { flex: 1; padding: 12px 18px; border-radius: 10px; border: 1px solid #475569; background: #1e293b; color: #fff; outline: none; font-size: 0.95rem; }
+        input[type="text"]:focus { border-color: #38bdf8; }
+        button { background: #0284c7; color: #fff; border: none; padding: 12px 24px; border-radius: 10px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #0369a1; }
+        button:disabled { background: #475569; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-card">
+    <div class="header">
+        <h1>🚨 AI Logistics Incident Realtime Stream</h1>
+        <span class="badge">Spring WebFlux SSE</span>
+    </div>
+
+    <div class="config-bar">
+        <div class="config-item">
+            <label>🌡️ Temperature:</label>
+            <input type="number" id="tempInput" value="0.5" step="0.1" min="0.0" max="2.0">
+        </div>
+        <div class="config-item">
+            <label>🔢 Max Tokens:</label>
+            <input type="number" id="maxTokensInput" value="1000" step="100" min="100" max="4000">
+        </div>
+    </div>
+
+    <div class="chat-body" id="chatBody">
+        <div class="stream-box" id="streamBox">
+            <span id="streamContent">Nhập tin nhắn báo cáo sự cố từ tài xế bên dưới để xem AI phân tích theo luồng thời gian thực...</span>
+        </div>
+    </div>
+
+    <div class="footer">
+        <input type="text" id="messageInput" placeholder="Ví dụ: Xe 29C-12345 bị tai nạn tại Hầm Hải Vân, cần điều phối cứu hộ..." />
+        <button id="streamBtn" onclick="startStreaming()">Phân tích Stream</button>
+    </div>
+</div>
+
+<script>
+    let eventSource = null;
+
+    function startStreaming() {
+        const message = document.getElementById('messageInput').value.trim();
+        const temp = document.getElementById('tempInput').value;
+        const maxTokens = document.getElementById('maxTokensInput').value;
+        const streamBox = document.getElementById('streamBox');
+        const streamBtn = document.getElementById('streamBtn');
+
+        if (!message) return;
+
+        if (eventSource) eventSource.close();
+
+        streamBox.innerHTML = '<span id="streamContent"></span><span class="cursor" id="cursor"></span>';
+        const streamContent = document.getElementById('streamContent');
+        const cursor = document.getElementById('cursor');
+
+        streamBtn.disabled = true;
+
+        const url = `/api/v1/incident/stream?rawMessage=${encodeURIComponent(message)}&temp=${temp}&maxTokens=${maxTokens}`;
+        eventSource = new EventSource(url);
+
+        eventSource.onmessage = function (event) {
+            streamContent.textContent += event.data;
+        };
+
+        eventSource.onerror = function (err) {
+            eventSource.close();
+            if (cursor) cursor.remove();
+            streamBtn.disabled = false;
+        };
+    }
+</script>
+</body>
+</html>
